@@ -595,6 +595,7 @@ html[dir="rtl"] .x{right:auto;left:12px}
 .sbody{padding:20px 22px calc(24px + env(safe-area-inset-bottom,0px));display:grid;gap:12px}
 @media (max-width:600px){#sheet{margin:auto 0 0;width:100%;max-width:100%;border-radius:28px 28px 0 0}#sheet[open]{animation:up .32s cubic-bezier(.2,.8,.2,1)}}
 @keyframes up{from{transform:translateY(40%);opacity:.4}to{transform:none;opacity:1}}
+[data-xo].found{box-shadow:0 0 0 3px var(--navy,#14104d);transition:box-shadow .3s}
 #search{width:min(640px,100%);margin:6vh auto auto;border-radius:24px}
 @media (max-width:600px){#search{margin:0 0 auto;width:100%;max-width:100%;border-radius:0 0 24px 24px}}
 .sbox{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
@@ -987,18 +988,24 @@ document.addEventListener('click',function(e){
 });
 drawBag();
 $('#openSearch').addEventListener('click',function(){ search.showModal(); $('#q').value=''; runSearch(); $('#q').focus(); });
-var INDEX=[]; D.cats.forEach(function(c){c.products.forEach(function(p,pi){p.opts.forEach(function(o,oi){INDEX.push({c:c,pi:pi,oi:oi,o:o,s:(o.n+' '+o.la+' '+o.d+' '+c.en+' '+c.ar).toLowerCase()})})})});
+var INDEX=[]; D.cats.forEach(function(c){c.products.forEach(function(p,pi){p.opts.forEach(function(o,oi){var xs=(o.x||[]).map(function(g){return [g.n,g.na||''].concat(g.o.map(function(y){return y.n+' '+(y.na||'')})).join(' ')}).join(' ');var grp=p.opts.length>1&&p.name?p.name:'', grpA=grp?(p.ta||p.name):'';INDEX.push({c:c,pi:pi,oi:oi,o:o,g:grp,ga:grpA,s:(o.n+' '+(o.la||'')+' '+(o.l||'')+' '+grp+' '+grpA+' '+grp+' '+o.n+' '+c.en+' '+c.ar).toLowerCase(),t:((o.d||'')+' '+(o.da||'')+' '+xs).toLowerCase()})})})});
 function runSearch(){
   var v=$('#q').value.toLowerCase().trim(), box=$('#sres');
   if(!v){ box.innerHTML='<div class="none">'+T('Type a drink or dessert','اكتب اسم مشروب أو حلو')+'</div>'; return; }
-  var hits=INDEX.filter(function(x){return x.s.indexOf(v)>-1}).slice(0,40);
-  box.innerHTML=hits.length?hits.map(function(x){return '<a href="#'+x.c.slug+'" data-pick="'+x.oi+'" data-pi="'+x.pi+'">'+img(x.o.img,'')+'<span><b>'+esc(T(x.o.n,x.o.la))+'</b><small>'+esc(T(x.c.en,x.c.ar))+'</small></span><span class="price" style="font-size:16px">'+priceOf(x.o)+'</span></a>'}).join(''):'<div class="none">'+T('Nothing found. Try latte, boba or waffle.','لا توجد نتائج. جرّب لاتيه أو بوبا أو وافل.')+'</div>';
+  var ws=v.split(/\s+/), has=function(t){return ws.every(function(w){return t.indexOf(w)>-1})};
+  var hits=INDEX.filter(function(x){return has(x.s)}).concat(INDEX.filter(function(x){return !has(x.s)&&has(x.s+' '+x.t)})).slice(0,60);
+  var why=function(x){ if(has(x.s)) return ''; var m=null; (x.o.x||[]).some(function(g){return g.o.some(function(y){ if((y.n+' '+(y.na||'')).toLowerCase().indexOf(v)>-1){m=T(y.n,y.na||y.n)+(y.v?' +'+y.v:'');return true;} })}); return m?' · '+T('option: ','إضافة: ')+m:''; };
+  box.innerHTML=hits.length?hits.map(function(x){return '<a href="#'+x.c.slug+'" data-pick="'+x.oi+'" data-pi="'+x.pi+'">'+img(x.o.img,'')+'<span><b>'+esc(T(x.o.n,x.o.la))+'</b>'+(x.g&&x.o.n.toLowerCase().indexOf(x.g.toLowerCase())<0?'<small>'+esc(T(x.g,x.ga))+'</small>':'')+'<small>'+esc(T(x.c.en,x.c.ar)+why(x))+'</small></span><span class="price" style="font-size:16px">'+priceOf(x.o)+'</span></a>'}).join(''):'<div class="none">'+T('Nothing found. Try latte, boba or waffle.','لا توجد نتائج. جرّب لاتيه أو بوبا أو وافل.')+'</div>';
 }
 $('#q').addEventListener('input',runSearch);
-$('#sres').addEventListener('click',function(e){ var a=e.target.closest('a'); if(!a) return; e.preventDefault(); search.close();
+$('#sres').addEventListener('click',function(e){ var a=e.target.closest('a'); if(!a) return; e.preventDefault(); var v0=$('#q').value.trim(); search.close();
   var slug=a.getAttribute('href').slice(1), pi=Number(a.dataset.pi), oi=Number(a.dataset.pick), c=CAT[slug];
   if(location.hash!=='#'+slug){ history.pushState(null,'','#'+slug); } route();
-  if(c.products[pi].name) choose(c,oi); else openRow(c,pi);
+  if(c.mode==='one'||c.mode==='split') choose(c,oi);
+  else if(c.products[pi].line){ sheetPick(c,pi,oi); sheet.showModal(); var si=sheet.querySelector('.sin'); si.scrollTop=0;
+    var q=v0.toLowerCase(), hit=[].filter.call(sheet.querySelectorAll('[data-xo]'),function(b){return b.textContent.toLowerCase().indexOf(q)>-1})[0];
+    if(hit) setTimeout(function(){ hit.scrollIntoView({block:'center',behavior:'smooth'}); hit.classList.add('found'); setTimeout(function(){hit.classList.remove('found')},1800); },350); }
+  else openRow(c,pi);
 });
 
 $('#lang').addEventListener('click',function(){ var l=ar()?'en':'ar'; root.lang=l; root.dir=l==='ar'?'rtl':'ltr'; try{localStorage.setItem('cb-lang',l)}catch(e){} drawStatic(); route(); });
